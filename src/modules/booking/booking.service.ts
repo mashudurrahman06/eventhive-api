@@ -3,6 +3,7 @@ import { pool } from "../../config/db.js";
 import AppError from "../../utils/appError.js";
 import type { CreateBookingInput } from "./booking.validation.js";
 
+// Create a new booking
 const createBookingIntoDB = async (
   payload: CreateBookingInput,
   attendeeId: number
@@ -12,6 +13,7 @@ const createBookingIntoDB = async (
   try {
     await client.query("BEGIN");
 
+    // Lock event row to prevent simultaneous overbooking
     const eventResult = await client.query(
       `SELECT id, organizer_id, date, available_seats
        FROM events
@@ -27,7 +29,10 @@ const createBookingIntoDB = async (
     const event = eventResult.rows[0];
 
     if (Number(event.organizer_id) === attendeeId) {
-      throw new AppError(403, "Organizers cannot book their own events");
+      throw new AppError(
+        403,
+        "Organizers cannot book their own events"
+      );
     }
 
     if (new Date(event.date).getTime() <= Date.now()) {
@@ -38,17 +43,21 @@ const createBookingIntoDB = async (
     }
 
     if (Number(event.available_seats) < payload.tickets_booked) {
-      throw new AppError(400, "Insufficient available seats for this event");
+      throw new AppError(
+        400,
+        "Insufficient available seats for this event"
+      );
     }
 
+    // Reduce available seats
     await client.query(
       `UPDATE events
-       SET available_seats = available_seats - $1,
-           updated_at = NOW()
+       SET available_seats = available_seats - $1
        WHERE id = $2`,
       [payload.tickets_booked, payload.event_id]
     );
 
+    // Calculate total price inside PostgreSQL
     const bookingResult = await client.query(
       `INSERT INTO bookings
         (event_id, attendee_id, tickets_booked, total_price, status)
@@ -62,16 +71,15 @@ const createBookingIntoDB = async (
     await client.query("COMMIT");
 
     return bookingResult.rows[0];
-
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
-
   } finally {
     client.release();
   }
 };
 
+// Get bookings of the logged-in attendee
 const getUserBookingsFromDB = async (attendeeId: number) => {
   const result = await pool.query(
     `SELECT
@@ -96,6 +104,7 @@ const getUserBookingsFromDB = async (attendeeId: number) => {
   return result.rows;
 };
 
+// Cancel an existing booking
 const cancelBookingFromDB = async (
   bookingId: number,
   attendeeId: number
@@ -105,6 +114,7 @@ const cancelBookingFromDB = async (
   try {
     await client.query("BEGIN");
 
+    // Lock booking row
     const bookingResult = await client.query(
       `SELECT *
        FROM bookings
@@ -130,6 +140,7 @@ const cancelBookingFromDB = async (
       throw new AppError(409, "Booking is already cancelled");
     }
 
+    // Lock related event row
     const eventResult = await client.query(
       `SELECT id, date
        FROM events
@@ -151,19 +162,19 @@ const cancelBookingFromDB = async (
       );
     }
 
+    // Update booking status
     const updatedBookingResult = await client.query(
       `UPDATE bookings
-       SET status = 'cancelled',
-           updated_at = NOW()
+       SET status = 'cancelled'
        WHERE id = $1
        RETURNING *`,
       [bookingId]
     );
 
+    // Restore available seats
     await client.query(
       `UPDATE events
-       SET available_seats = available_seats + $1,
-           updated_at = NOW()
+       SET available_seats = available_seats + $1
        WHERE id = $2`,
       [booking.tickets_booked, booking.event_id]
     );
@@ -171,11 +182,9 @@ const cancelBookingFromDB = async (
     await client.query("COMMIT");
 
     return updatedBookingResult.rows[0];
-
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
-
   } finally {
     client.release();
   }
