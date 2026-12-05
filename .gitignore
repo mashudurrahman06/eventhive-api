@@ -5,3 +5,4 @@ dist/
 !.env.example
 .vercel/
 audit-report.json
+.vscode/
