@@ -13,8 +13,6 @@ const globalErrorHandler = (
   res: Response,
   next: NextFunction
 ): void => {
-
-  // Show actual error in terminal
   console.error("ERROR DETAILS:", error);
 
   // Zod Validation Error
@@ -38,6 +36,39 @@ const globalErrorHandler = (
     res.status(error.statusCode).json({
       success: false,
       message: error.message,
+    });
+
+    return;
+  }
+
+  // PostgreSQL Errors
+  const databaseError = error as Error & {
+    code?: string;
+    constraint?: string;
+  };
+
+  if (databaseError.code === "23505") {
+    res.status(409).json({
+      success: false,
+      message: "A record with this information already exists",
+    });
+
+    return;
+  }
+
+  if (databaseError.code === "23503") {
+    res.status(400).json({
+      success: false,
+      message: "Related record does not exist or is still referenced",
+    });
+
+    return;
+  }
+
+  if (databaseError.code === "23502") {
+    res.status(400).json({
+      success: false,
+      message: "A required database field is missing",
     });
 
     return;
