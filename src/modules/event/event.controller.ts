@@ -1,6 +1,6 @@
 
 import { Request, Response, NextFunction } from "express";
-import { eventService } from "./eveent.service.js";
+import { eventService } from "./event.service.js";
 import {
   createEventValidationSchema,
   updateEventValidationSchema,
