@@ -17,6 +17,14 @@ The application uses JWT authentication, role-based authorization, database cons
 - **Database:** PostgreSQL (NeonDB)
 - **Deployment:** Vercel
 
+## Interview Video
+
+1. **Middleware in Express.js:**  
+   https://drive.google.com/file/d/1slWIbX7taS_L6KS12WWyzKQt0qmtR0-1/view?usp=sharing
+
+2. **Error Handling in Express.js:**  
+   https://drive.google.com/file/d/1-1ZLGSK0JwqZ0InJAIrLLYw1K9s_rsK/view?usp=sharing
+
 ## Technology Stack
 
 - Node.js 22.x
